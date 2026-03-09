@@ -102,6 +102,8 @@ flowers.png  city.png  dog.png  sunset.png  waves.png
 bulb.png  house.png  night.png  guitar.png
 ```
 
+The sample images are from the [GB82 Image Set](https://github.com/gianni-rosato/gb82-image-set) by Gianni Rosato.
+
 ### 5. Serve and open
 
 Any static HTTP server works. For example:
