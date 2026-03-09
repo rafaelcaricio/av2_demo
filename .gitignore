@@ -1,0 +1,5 @@
+/target
+/decoder_wasm/build/
+/web/pkg/
+/web/avmdec.js
+/web/avmdec.wasm

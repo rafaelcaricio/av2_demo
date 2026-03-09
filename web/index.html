@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>av2codec — AV2 Video Codec Written in Rust</title>
+    <style>
+        :root {
+            --bg: #0f1117;
+            --surface: #1a1d27;
+            --border: #2a2d3a;
+            --text: #e4e4e7;
+            --text-muted: #8b8d98;
+            --accent: #6366f1;
+            --accent-hover: #818cf8;
+            --success: #22c55e;
+            --error: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        header {
+            border-bottom: 1px solid var(--border);
+            padding: 1.5rem 2rem;
+        }
+
+        header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+        }
+
+        header h1 span {
+            color: var(--accent);
+        }
+
+        header p {
+            color: var(--text-muted);
+            margin-top: 0.25rem;
+            font-size: 0.875rem;
+            max-width: 720px;
+            line-height: 1.5;
+        }
+
+        .badges {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.6rem;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .badge.rust {
+            background: rgba(222, 120, 50, 0.15);
+            color: #e8845a;
+            border: 1px solid rgba(222, 120, 50, 0.3);
+        }
+
+        .badge.safe {
+            background: rgba(34, 197, 94, 0.12);
+            color: #4ade80;
+            border: 1px solid rgba(34, 197, 94, 0.25);
+        }
+
+        .badge.wasm {
+            background: rgba(99, 102, 241, 0.12);
+            color: var(--accent-hover);
+            border: 1px solid rgba(99, 102, 241, 0.25);
+        }
+
+        .badge.ref {
+            background: rgba(139, 141, 152, 0.12);
+            color: var(--text-muted);
+            border: 1px solid var(--border);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .panels {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 2rem;
+            align-items: start;
+        }
+
+        .controls {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            position: sticky;
+            top: 2rem;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+
+        .sample-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+        }
+
+        .sample-thumb {
+            aspect-ratio: 1;
+            border-radius: 8px;
+            border: 2px solid var(--border);
+            cursor: pointer;
+            overflow: hidden;
+            transition: border-color 0.15s;
+        }
+
+        .sample-thumb:hover {
+            border-color: var(--accent);
+        }
+
+        .sample-thumb.selected {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.3);
+        }
+
+        .sample-thumb img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+        }
+
+        .upload-area {
+            border: 2px dashed var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.15s;
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+
+        .upload-area:hover {
+            border-color: var(--accent);
+            color: var(--text);
+        }
+
+        .upload-area input {
+            display: none;
+        }
+
+        .bit-depth-toggle {
+            display: flex;
+            gap: 0;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .bit-depth-toggle button {
+            flex: 1;
+            padding: 0.5rem;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .bit-depth-toggle button.active {
+            background: var(--accent);
+            color: white;
+        }
+
+        .qindex-control {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .qindex-control .slider-row {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .qindex-control input[type="range"] {
+            flex: 1;
+            accent-color: var(--accent);
+        }
+
+        .qindex-control .value {
+            font-size: 0.875rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            min-width: 2rem;
+            text-align: right;
+        }
+
+        .encode-btn {
+            width: 100%;
+            padding: 0.75rem;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .encode-btn:hover:not(:disabled) {
+            background: var(--accent-hover);
+        }
+
+        .encode-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .stats {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.25rem 1rem;
+        }
+
+        .stats .stat-value {
+            color: var(--text);
+            font-weight: 500;
+            text-align: right;
+        }
+
+        .canvas-area {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .canvas-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .canvas-panel .panel-header {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .canvas-panel .panel-header .dim {
+            font-weight: 400;
+        }
+
+        .canvas-wrapper {
+            padding: 1rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 200px;
+            background: repeating-conic-gradient(#1e2030 0% 25%, #15171f 0% 50%) 0 0 / 20px 20px;
+        }
+
+        .canvas-wrapper canvas {
+            max-width: 100%;
+            height: auto;
+            image-rendering: auto;
+        }
+
+        .placeholder {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+
+        .status-bar {
+            padding: 0.75rem 1rem;
+            border-top: 1px solid var(--border);
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .status-bar.encoding {
+            color: var(--accent);
+        }
+
+        .status-bar.error {
+            color: var(--error);
+        }
+
+        .status-bar.success {
+            color: var(--success);
+        }
+
+        #loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        #loading-overlay p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .spinner {
+            width: 32px;
+            height: 32px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            .panels {
+                grid-template-columns: 1fr;
+            }
+            .controls {
+                position: static;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading-overlay">
+        <div class="spinner"></div>
+        <p>Loading AV2 Codec WASM module...</p>
+    </div>
+
+    <header>
+        <h1><span>av2codec</span> — AV2 Encoder Written in Rust</h1>
+        <p>A from-scratch implementation of the AV2 video codec encoder in pure, safe Rust with zero unsafe code and zero C dependencies. The encoded bitstream is decoded here by the official AVM reference decoder, proving full spec compliance. Everything runs in your browser via WebAssembly.</p>
+        <div class="badges">
+            <span class="badge rust">Pure Rust</span>
+            <span class="badge safe">100% Safe Code</span>
+            <span class="badge safe">Zero Dependencies</span>
+            <span class="badge wasm">WebAssembly</span>
+            <span class="badge ref">AVM Reference Decoder</span>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="panels">
+            <div class="controls">
+                <div class="control-group">
+                    <label>Sample Images</label>
+                    <div class="sample-grid" id="sample-grid"></div>
+                </div>
+
+                <div class="control-group">
+                    <label>Or Upload Your Own (max 2 MB, max 1024px)</label>
+                    <div class="upload-area" id="upload-area">
+                        <input type="file" id="file-input" accept="image/*">
+                        Click or drag an image here
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>Bit Depth</label>
+                    <div class="bit-depth-toggle" id="bit-depth-toggle">
+                        <button class="active" data-depth="8">8-bit</button>
+                        <button data-depth="10">10-bit</button>
+                    </div>
+                </div>
+
+                <div class="control-group qindex-control">
+                    <label>Quantization Index (QIndex)</label>
+                    <div class="slider-row">
+                        <input type="range" id="qindex" min="1" max="255" value="50">
+                        <span class="value" id="qindex-value">50</span>
+                    </div>
+                </div>
+
+                <button class="encode-btn" id="encode-btn" disabled>Encode &amp; Decode</button>
+
+                <div class="stats" id="stats" style="display:none">
+                    <span>Encode time</span><span class="stat-value" id="stat-encode-time">-</span>
+                    <span>Decode time</span><span class="stat-value" id="stat-decode-time">-</span>
+                    <span>Bitstream size</span><span class="stat-value" id="stat-bitstream-size">-</span>
+                    <span>Reduction</span><span class="stat-value" id="stat-compression">-</span>
+                    <span>Resolution</span><span class="stat-value" id="stat-resolution">-</span>
+                    <span>Bit depth</span><span class="stat-value" id="stat-bit-depth">-</span>
+                </div>
+            </div>
+
+            <div class="canvas-area">
+                <div class="canvas-panel">
+                    <div class="panel-header">
+                        <span>Original Image</span>
+                        <span class="dim" id="original-dim"></span>
+                    </div>
+                    <div class="canvas-wrapper">
+                        <canvas id="original-canvas" style="display:none"></canvas>
+                        <span class="placeholder" id="original-placeholder">Select or upload an image</span>
+                    </div>
+                </div>
+
+                <div class="canvas-panel">
+                    <div class="panel-header">
+                        <span>AV2 Encoded &rarr; Decoded</span>
+                        <span class="dim" id="decoded-dim"></span>
+                    </div>
+                    <div class="canvas-wrapper">
+                        <canvas id="decoded-canvas" style="display:none"></canvas>
+                        <span class="placeholder" id="decoded-placeholder">Encoded output will appear here</span>
+                    </div>
+                    <div class="status-bar" id="status-bar" style="display:none"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="avmdec.js"></script>
+    <script type="module">
+        import init, { encode_image } from './pkg/av2codec_demo.js';
+
+        const MAX_FILE_SIZE = 2 * 1024 * 1024;
+        const MAX_DIMENSION = 1024;
+
+        let avmDecoder = null;
+        let currentRGBA = null;
+        let currentWidth = 0;
+        let currentHeight = 0;
+        let bitDepth = 8;
+
+        const originalCanvas = document.getElementById('original-canvas');
+        const originalCtx = originalCanvas.getContext('2d');
+        const decodedCanvas = document.getElementById('decoded-canvas');
+        const decodedCtx = decodedCanvas.getContext('2d');
+        const encodeBtn = document.getElementById('encode-btn');
+        const qindexSlider = document.getElementById('qindex');
+        const qindexValue = document.getElementById('qindex-value');
+        const statusBar = document.getElementById('status-bar');
+        const statsDiv = document.getElementById('stats');
+
+        const sampleImages = [
+            { name: 'Flowers', src: 'samples/flowers.png' },
+            { name: 'City', src: 'samples/city.png' },
+            { name: 'Dog', src: 'samples/dog.png' },
+            { name: 'Sunset', src: 'samples/sunset.png' },
+            { name: 'Waves', src: 'samples/waves.png' },
+            { name: 'Bulb', src: 'samples/bulb.png' },
+            { name: 'House', src: 'samples/house.png' },
+            { name: 'Night', src: 'samples/night.png' },
+            { name: 'Guitar', src: 'samples/guitar.png' },
+        ];
+
+        function decodeWithReference(bitstream) {
+            const mod = avmDecoder;
+            const inputPtr = mod._malloc(bitstream.length);
+            mod.HEAPU8.set(bitstream, inputPtr);
+
+            const result = mod._avmdec_decode(inputPtr, bitstream.length);
+            mod._free(inputPtr);
+
+            if (result !== 0) {
+                mod._avmdec_free();
+                throw new Error(`Reference decoder failed (code ${result})`);
+            }
+
+            const w = mod._avmdec_get_width();
+            const h = mod._avmdec_get_height();
+            const rgbaPtr = mod._avmdec_get_rgba();
+            const rgba = new Uint8ClampedArray(mod.HEAPU8.buffer, rgbaPtr, w * h * 4).slice();
+            mod._avmdec_free();
+
+            return { rgba, width: w, height: h };
+        }
+
+        function setStatus(msg, type = '') {
+            statusBar.style.display = 'block';
+            statusBar.className = 'status-bar' + (type ? ' ' + type : '');
+            statusBar.textContent = msg;
+        }
+
+        function showImage(rgba, w, h) {
+            currentRGBA = rgba;
+            currentWidth = w;
+            currentHeight = h;
+
+            originalCanvas.width = w;
+            originalCanvas.height = h;
+            originalCanvas.style.display = 'block';
+            document.getElementById('original-placeholder').style.display = 'none';
+            document.getElementById('original-dim').textContent = `${w}\u00d7${h}`;
+
+            const imgData = new ImageData(new Uint8ClampedArray(rgba.buffer || rgba), w, h);
+            originalCtx.putImageData(imgData, 0, 0);
+
+            encodeBtn.disabled = false;
+        }
+
+        function loadImageAsRGBA(src) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => {
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > MAX_DIMENSION || h > MAX_DIMENSION) {
+                        const scale = MAX_DIMENSION / Math.max(w, h);
+                        w = Math.floor(w * scale);
+                        h = Math.floor(h * scale);
+                    }
+                    w = w & ~1;
+                    h = h & ~1;
+                    const c = document.createElement('canvas');
+                    c.width = w;
+                    c.height = h;
+                    const ctx = c.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve({ data: ctx.getImageData(0, 0, w, h).data, width: w, height: h });
+                };
+                img.onerror = reject;
+                img.src = src;
+            });
+        }
+
+        function buildSampleGrid() {
+            const grid = document.getElementById('sample-grid');
+            sampleImages.forEach((sample) => {
+                const div = document.createElement('div');
+                div.className = 'sample-thumb';
+                div.title = sample.name;
+                const img = document.createElement('img');
+                img.src = sample.src;
+                img.alt = sample.name;
+                img.loading = 'lazy';
+                div.appendChild(img);
+                div.addEventListener('click', async () => {
+                    document.querySelectorAll('.sample-thumb').forEach(s => s.classList.remove('selected'));
+                    div.classList.add('selected');
+                    try {
+                        const { data, width, height } = await loadImageAsRGBA(sample.src);
+                        showImage(data, width, height);
+                    } catch (e) {
+                        setStatus(`Failed to load ${sample.name}`, 'error');
+                    }
+                });
+                grid.appendChild(div);
+            });
+        }
+
+        function setupUpload() {
+            const uploadArea = document.getElementById('upload-area');
+            const fileInput = document.getElementById('file-input');
+
+            uploadArea.addEventListener('click', () => fileInput.click());
+            uploadArea.addEventListener('dragover', e => {
+                e.preventDefault();
+                uploadArea.style.borderColor = 'var(--accent)';
+            });
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.style.borderColor = '';
+            });
+            uploadArea.addEventListener('drop', e => {
+                e.preventDefault();
+                uploadArea.style.borderColor = '';
+                if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+            });
+            fileInput.addEventListener('change', () => {
+                if (fileInput.files.length) handleFile(fileInput.files[0]);
+            });
+        }
+
+        function handleFile(file) {
+            if (file.size > MAX_FILE_SIZE) {
+                setStatus(`File too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max is 2 MB.`, 'error');
+                return;
+            }
+
+            const img = new Image();
+            const url = URL.createObjectURL(file);
+            img.onload = () => {
+                URL.revokeObjectURL(url);
+                let w = img.width;
+                let h = img.height;
+
+                if (w > MAX_DIMENSION || h > MAX_DIMENSION) {
+                    const scale = MAX_DIMENSION / Math.max(w, h);
+                    w = Math.floor(w * scale);
+                    h = Math.floor(h * scale);
+                }
+
+                w = w & ~1;
+                h = h & ~1;
+
+                const tmpCanvas = document.createElement('canvas');
+                tmpCanvas.width = w;
+                tmpCanvas.height = h;
+                const tmpCtx = tmpCanvas.getContext('2d');
+                tmpCtx.drawImage(img, 0, 0, w, h);
+                const imgData = tmpCtx.getImageData(0, 0, w, h);
+
+                document.querySelectorAll('.sample-thumb').forEach(s => s.classList.remove('selected'));
+                showImage(imgData.data, w, h);
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(url);
+                setStatus('Failed to load image.', 'error');
+            };
+            img.src = url;
+        }
+
+        function setupControls() {
+            qindexSlider.addEventListener('input', () => {
+                qindexValue.textContent = qindexSlider.value;
+            });
+
+            document.querySelectorAll('#bit-depth-toggle button').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('#bit-depth-toggle button').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    bitDepth = parseInt(btn.dataset.depth);
+                });
+            });
+
+            encodeBtn.addEventListener('click', runEncode);
+        }
+
+        async function runEncode() {
+            if (!currentRGBA) return;
+
+            encodeBtn.disabled = true;
+            setStatus('Encoding with av2codec...', 'encoding');
+            statsDiv.style.display = 'none';
+
+            await new Promise(r => setTimeout(r, 10));
+
+            try {
+                const qindex = parseInt(qindexSlider.value);
+                const rgba = new Uint8Array(currentRGBA);
+
+                const encodeStart = performance.now();
+                const encoded = encode_image(rgba, currentWidth, currentHeight, qindex, bitDepth);
+                const encodeTime = performance.now() - encodeStart;
+
+                const bitstream = encoded.bitstream;
+                const bitstreamSize = bitstream.length;
+
+                setStatus('Decoding with AVM reference decoder...', 'encoding');
+                await new Promise(r => setTimeout(r, 10));
+
+                const decodeStart = performance.now();
+                const decoded = decodeWithReference(bitstream);
+                const decodeTime = performance.now() - decodeStart;
+
+                const dw = decoded.width;
+                const dh = decoded.height;
+
+                decodedCanvas.width = dw;
+                decodedCanvas.height = dh;
+                decodedCanvas.style.display = 'block';
+                document.getElementById('decoded-placeholder').style.display = 'none';
+                document.getElementById('decoded-dim').textContent = `${dw}\u00d7${dh}`;
+
+                const imgData = new ImageData(decoded.rgba, dw, dh);
+                decodedCtx.putImageData(imgData, 0, 0);
+
+                const rawSize = currentWidth * currentHeight * 4;
+                const reduction = ((1 - bitstreamSize / rawSize) * 100).toFixed(1);
+
+                document.getElementById('stat-encode-time').textContent = `${encodeTime.toFixed(0)} ms`;
+                document.getElementById('stat-decode-time').textContent = `${decodeTime.toFixed(0)} ms`;
+                document.getElementById('stat-bitstream-size').textContent = formatBytes(bitstreamSize);
+                document.getElementById('stat-compression').textContent = `${reduction}% smaller`;
+                document.getElementById('stat-resolution').textContent = `${dw}\u00d7${dh}`;
+                document.getElementById('stat-bit-depth').textContent = `${bitDepth}-bit`;
+                statsDiv.style.display = 'grid';
+
+                setStatus(`Done \u2014 encoded in ${encodeTime.toFixed(0)} ms, decoded in ${decodeTime.toFixed(0)} ms (AVM reference)`, 'success');
+            } catch (e) {
+                setStatus(`Error: ${e.message || e}`, 'error');
+                console.error(e);
+            } finally {
+                encodeBtn.disabled = false;
+            }
+        }
+
+        function formatBytes(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        async function main() {
+            const [, decoder] = await Promise.all([
+                init(),
+                AvmDecoder()
+            ]);
+            avmDecoder = decoder;
+            document.getElementById('loading-overlay').style.display = 'none';
+            buildSampleGrid();
+            setupUpload();
+            setupControls();
+        }
+
+        main().catch(e => {
+            document.getElementById('loading-overlay').innerHTML =
+                `<p style="color: var(--error)">Failed to load WASM modules: ${e.message}</p>`;
+            console.error(e);
+        });
+    </script>
+</body>
+</html>
